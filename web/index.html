@@ -15,6 +15,7 @@ input{display:block;max-width:100%;margin-top:5px;color:#e8eeeb}button,input::fi
 button:focus-visible,input:focus-visible{outline:2px solid #e5bb58}p,li{line-height:1.5}ol{padding-left:22px}
 #metadata,#status{color:#b6c8be;overflow-wrap:anywhere}li{margin-bottom:8px}
 @media(max-width:760px){main{grid-template-columns:1fr}header,main{padding:10px}canvas{height:42vh}}
+table{width:100%;border-collapse:collapse;margin-top:8px}th,td{padding:7px;text-align:left;border-bottom:1px solid #40564a}th{color:#b6c8be;font-size:12px}#terrain-note{color:#e5bb58}
 </style>
 <header><span class="brand">DeltaX</span><h1>GeoVerify</h1></header>
 <main>
@@ -24,6 +25,8 @@ button:focus-visible,input:focus-visible{outline:2px solid #e5bb58}p,li{line-hei
 <div class="controls">
 <label>Parcela GeoJSON<input id="parcel" type="file" accept=".json,.geojson"></label>
 <label>Informe GeoVerify<input id="report" type="file" accept=".json"></label>
+<label>Foto original<input id="photo" type="file" accept="image/*,.heic"></label>
+<button id="verify" type="button">Verificar foto</button>
 <button id="demo" type="button">Ver ejemplo</button>
 </div>
 <p id="status" role="status"></p>
@@ -32,6 +35,10 @@ button:focus-visible,input:focus-visible{outline:2px solid #e5bb58}p,li{line-hei
 <h2 id="review-title">Evidencia de ubicación</h2>
 <div id="metadata"></div>
 <ol id="locations"></ol>
+<h2>Ajuste de relieve</h2>
+<label>Resultados de Geo-Sleuth<input id="fits" type="file" accept=".json" multiple></label>
+<p id="terrain-note" role="status">Carga los resultados de terrain.py fit.</p>
+<table id="fit-table" hidden><thead><tr><th>Candidato</th><th>Error RMS</th></tr></thead><tbody></tbody></table>
 </aside>
 </main>
 <script>
@@ -40,7 +47,7 @@ const canvas = el('map');
 const ctx = canvas.getContext('2d');
 const labels = {dentro:'Dentro', en_el_limite:'En el límite', fuera:'Fuera'};
 const colors = {dentro:'#70aa86', en_el_limite:'#e5bb58', fuera:'#ec9983'};
-let geometry, report;
+let geometry, report, parcelFile;
 
 function redraw() {
   const {width,height} = canvas.getBoundingClientRect();
@@ -106,6 +113,7 @@ async function openFile(event, kind) {
         throw new Error('Selecciona un polígono GeoJSON.');
       }
       geometry=candidate;
+      parcelFile=file;
     }else{
       if(!Array.isArray(json.ubicaciones) || !json.ubicaciones.every(row =>
         Number.isFinite(row.longitud) && Number.isFinite(row.latitud))){
@@ -119,7 +127,26 @@ async function openFile(event, kind) {
 }
 el('parcel').addEventListener('change',event=>openFile(event,'parcel'));
 el('report').addEventListener('change',event=>openFile(event,'report'));
+el('verify').addEventListener('click',async()=>{
+  const photo=el('photo').files[0], status=el('status'), button=el('verify');
+  if(!photo || !parcelFile){status.textContent='Carga una foto original y una parcela GeoJSON.';return;}
+  const data=new FormData();
+  data.append('photo',photo);
+  data.append('parcel',parcelFile);
+  button.disabled=true;
+  status.textContent='Leyendo los metadatos de la foto…';
+  try{
+    const response=await fetch('/api/verify',{method:'POST',body:data});
+    const result=await response.json();
+    if(!response.ok) throw new Error(result.error);
+    report=result;
+    status.textContent=result.ubicaciones.length ? 'Verificación de GPS registrada.' : 'Sin GPS en la foto. Ubicación indeterminada.';
+    show();
+  }catch(error){status.textContent=error.message;}
+  finally{button.disabled=false;}
+});
 el('demo').addEventListener('click',()=>{
+  parcelFile=undefined;
   geometry={type:'Polygon',coordinates:[[[-88.2,13.7],[-88.1,13.7],[-88.1,13.9],[-88.2,13.9],[-88.2,13.7]]]};
   report={metadatos_exif:{DateTimeOriginal:'2026:12:05 09:15:00'},ubicaciones:[
     {id:1,fuente:'gps_registrado',longitud:-88.15,latitud:13.8,relacion_con_parcela:'dentro'},
@@ -128,7 +155,35 @@ el('demo').addEventListener('click',()=>{
   el('status').textContent='Ejemplo con datos sintéticos';
   show();
 });
+el('fits').addEventListener('change',async event=>{
+  const table=el('fit-table'), body=table.querySelector('tbody'), note=el('terrain-note');
+  body.replaceChildren();
+  table.hidden=true;
+  const files=Array.from(event.target.files);
+  if(!files.length){note.textContent='Carga los resultados de terrain.py fit.';return;}
+  try{
+    for(const file of files){
+      const fit=JSON.parse(await file.text());
+      if(!Array.isArray(fit.cams)) throw new Error('Selecciona un resultado de terrain.py fit.');
+      for(const [index,candidate] of fit.cams.entries()){
+        const row=body.insertRow();
+        row.insertCell().textContent=file.name+' · '+(index+1);
+        row.insertCell().textContent=Number.isFinite(candidate.rms_px)
+          ? candidate.rms_px.toLocaleString('es-CL',{maximumFractionDigits:2})+' px'
+          : 'Sin error en píxeles';
+      }
+      if(!fit.cams.length){
+        const row=body.insertRow();
+        row.insertCell().textContent=file.name;
+        row.insertCell().textContent='Sin candidato evaluado';
+      }
+    }
+    table.hidden=false;
+    note.textContent='Ubicación de captura indeterminada. El RMS mide el ajuste de la silueta en la imagen.';
+  }catch(error){note.textContent=error.message;}
+});
 new ResizeObserver(redraw).observe(canvas);
 show();
 </script>
 </html>
+
