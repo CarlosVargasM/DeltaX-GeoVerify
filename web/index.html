@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeltaX | GeoVerify</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#202725;color:#e8eeeb;font:14px system-ui,sans-serif}
+header,main{max-width:1320px;margin:auto;padding:18px}header{display:flex;gap:12px;align-items:baseline}
+.brand{color:#dcece1;font-weight:800;letter-spacing:.5px}h1,h2{margin:0 0 12px;font-size:17px}h2{font-size:14px}header h1{margin:0}
+main{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:14px;padding-top:0}
+section,aside{min-width:0;background:#13251e;border:1px solid #40564a;border-radius:9px;padding:14px}
+canvas{display:block;width:100%;height:clamp(280px,62vh,660px);background:#202725;border-radius:5px}
+.controls{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}label{display:block;color:#b6c8be}
+input{display:block;max-width:100%;margin-top:5px;color:#e8eeeb}button,input::file-selector-button{font:inherit;background:#263b32;border:1px solid #476453;color:#e7f1e9;border-radius:5px;padding:7px 10px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid #e5bb58}p,li{line-height:1.5}ol{padding-left:22px}
+#metadata,#status{color:#b6c8be;overflow-wrap:anywhere}li{margin-bottom:8px}
+@media(max-width:760px){main{grid-template-columns:1fr}header,main{padding:10px}canvas{height:42vh}}
+</style>
+<header><span class="brand">DeltaX</span><h1>GeoVerify</h1></header>
+<main>
+<section aria-labelledby="map-title">
+<h2 id="map-title">Parcela y ubicaciones</h2>
+<canvas id="map" aria-label="Mapa esquemático de la parcela y ubicaciones"></canvas>
+<div class="controls">
+<label>Parcela GeoJSON<input id="parcel" type="file" accept=".json,.geojson"></label>
+<label>Informe GeoVerify<input id="report" type="file" accept=".json"></label>
+<button id="demo" type="button">Ver ejemplo</button>
+</div>
+<p id="status" role="status"></p>
+</section>
+<aside aria-labelledby="review-title">
+<h2 id="review-title">Evidencia de ubicación</h2>
+<div id="metadata"></div>
+<ol id="locations"></ol>
+</aside>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const canvas = el('map');
+const ctx = canvas.getContext('2d');
+const labels = {dentro:'Dentro', en_el_limite:'En el límite', fuera:'Fuera'};
+const colors = {dentro:'#70aa86', en_el_limite:'#e5bb58', fuera:'#ec9983'};
+let geometry, report;
+
+function redraw() {
+  const {width,height} = canvas.getBoundingClientRect();
+  const ratio = devicePixelRatio || 1;
+  canvas.width = width * ratio;
+  canvas.height = height * ratio;
+  ctx.scale(ratio,ratio);
+  const polygons = geometry ? (geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates) : [];
+  const rows = report?.ubicaciones ?? [];
+  const points = [...polygons.flat(2), ...rows.map(row => [row.longitud,row.latitud])];
+  if (!points.length) return;
+  const xs = points.map(point => point[0]), ys = points.map(point => point[1]);
+  const minX = Math.min(...xs), maxY = Math.max(...ys);
+  const dx = Math.max(...xs)-minX, dy = maxY-Math.min(...ys);
+  const lonScale = Math.max(.001, Math.cos(maxY*Math.PI/180));
+  const scale = Math.min((width-48)/(dx*lonScale || 1e-7), (height-48)/(dy || 1e-7));
+  const xy = ([lon,lat]) => [
+    (width-dx*lonScale*scale)/2+(lon-minX)*lonScale*scale,
+    (height-dy*scale)/2+(maxY-lat)*scale
+  ];
+  for(const polygon of polygons){
+    ctx.beginPath();
+    for(const ring of polygon){
+      ring.forEach((point,index) => index ? ctx.lineTo(...xy(point)) : ctx.moveTo(...xy(point)));
+      ctx.closePath();
+    }
+    ctx.fillStyle='#39795655'; ctx.fill('evenodd');
+    ctx.strokeStyle='#70aa86'; ctx.lineWidth=2; ctx.stroke();
+  }
+  for(const row of rows){
+    const [x,y]=xy([row.longitud,row.latitud]);
+    ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);
+    ctx.fillStyle=colors[row.relacion_con_parcela] ?? '#b6c8be';ctx.fill();
+    ctx.fillStyle='#13251e';ctx.font='bold 11px system-ui';
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(row.id,x,y);
+  }
+}
+
+function show() {
+  const meta=report?.metadatos_exif ?? {};
+  const rows=report?.ubicaciones ?? [];
+  const time=meta.DateTimeOriginal ?? meta.DateTime;
+  el('metadata').textContent=report
+    ? [time ? ('Fecha registrada: '+time+(meta.OffsetTimeOriginal ? ' '+meta.OffsetTimeOriginal : '')) : 'Sin fecha EXIF', meta.make, meta.model].filter(Boolean).join(' · ')
+    : 'Carga un informe o abre el ejemplo.';
+  el('locations').replaceChildren(...rows.map(row => {
+    const li=document.createElement('li');
+    const source=row.fuente==='gps_registrado' ? 'GPS registrado' : 'Ubicación aportada';
+    li.textContent=source+' · '+(labels[row.relacion_con_parcela] ?? 'Requiere revisión');
+    return li;
+  }));
+  redraw();
+}
+
+async function openFile(event, kind) {
+  const file=event.target.files[0];
+  if (!file) return;
+  try {
+    const json=JSON.parse(await file.text());
+    if(kind==='parcel'){
+      const candidate=json.type==='Feature' ? json.geometry : json;
+      if (!['Polygon','MultiPolygon'].includes(candidate?.type) || !Array.isArray(candidate.coordinates)){
+        throw new Error('Selecciona un polígono GeoJSON.');
+      }
+      geometry=candidate;
+    }else{
+      if(!Array.isArray(json.ubicaciones) || !json.ubicaciones.every(row =>
+        Number.isFinite(row.longitud) && Number.isFinite(row.latitud))){
+        throw new Error('Selecciona un informe de revisión de GeoVerify.');
+      }
+      report=json;
+    }
+    el('status').textContent=(kind==='parcel'?'Parcela cargada · ':'Informe cargado · ')+file.name;
+    show();
+  } catch(error){el('status').textContent=error.message;}
+}
+el('parcel').addEventListener('change',event=>openFile(event,'parcel'));
+el('report').addEventListener('change',event=>openFile(event,'report'));
+el('demo').addEventListener('click',()=>{
+  geometry={type:'Polygon',coordinates:[[[-88.2,13.7],[-88.1,13.7],[-88.1,13.9],[-88.2,13.9],[-88.2,13.7]]]};
+  report={metadatos_exif:{DateTimeOriginal:'2026:12:05 09:15:00'},ubicaciones:[
+    {id:1,fuente:'gps_registrado',longitud:-88.15,latitud:13.8,relacion_con_parcela:'dentro'},
+    {id:2,fuente:'candidato_aportado',longitud:-88.24,latitud:13.83,relacion_con_parcela:'fuera'}
+  ]};
+  el('status').textContent='Ejemplo con datos sintéticos';
+  show();
+});
+new ResizeObserver(redraw).observe(canvas);
+show();
+</script>
+</html>
