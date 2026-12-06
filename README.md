@@ -25,3 +25,14 @@ Python 3 y su biblioteca estándar.
 ```sh
 python3 -B -m unittest discover -v
 ```
+
+## Visor GeoJSON 2D
+
+Desde la raíz, ejecuta `python3 -m http.server 3000 --directory docs` y abre
+`http://127.0.0.1:3000/`. Carga un archivo GeoJSON local o usa la demo
+sintética. El visor muestra las geometrías y su estado, permite filtrar los
+diagnósticos y descargar el informe desde el navegador.
+
+Para probar el motor del visor, ejecuta `node --test test_engine.mjs`.
+Consulta [el método de verificación](docs/metodo.md) para ver las reglas,
+fuentes, límites y opciones de publicación.
