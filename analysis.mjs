@@ -36,7 +36,7 @@ export function analyze(input, data) {
     if (data?.type !== 'FeatureCollection' || !Array.isArray(data.features)) throw new Error('Se requiere un GeoJSON FeatureCollection.');
     const parcels = new Map();
     for (const feature of data.features) {
-        const id = String(feature?.properties?.parcela ?? '').trim();
+        const id = String(feature?.properties?.parcela ?? feature?.properties?.parcel_id ?? '').trim();
         const type = feature?.geometry?.type;
         const coordinates = feature?.geometry?.coordinates;
         const polygons = type === 'Polygon' ? [coordinates] : type === 'MultiPolygon' ? coordinates : null;
