@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeltaX | Verificación de evidencias</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.mjs"></script>
+</head>
+<body data-project="GeoVerify" data-columns="parcela,evidencia,longitud,latitud">
+<main>
+<header><img class="torogoz" src="torogoz.png" alt="Torogoz DeltaX"><div class="brand">Delta<span>X</span></div><h1>Verificación de evidencias</h1></header>
+<form>
+<div class="controls"><label>País<select id="country"><option>El Salvador</option><option>República Dominicana</option><option>Perú</option></select></label></div>
+<p>Contrasta las coordenadas de evidencias con parcelas en WGS84 (longitud, latitud). La referencia identifica la fotografía o acta original.</p>
+<div class="controls">
+<label>Parcelas GeoJSON<input id="boundary" type="file" accept=".json,.geojson" required></label>
+<label>Evidencias CSV<input id="file" type="file" accept=".csv" required></label>
+<button>Verificar</button>
+</div><p>En GeoJSON usa <code>properties.parcela</code> y geometría Polygon o MultiPolygon. En CSV usa <code>parcela,evidencia,longitud,latitud</code>.</p>
+</form>
+<section aria-label="Resultados">
+<output aria-live="polite">Selecciona un archivo para comenzar.</output>
+<div class="scroll"><table hidden><thead></thead><tbody></tbody></table></div>
+<p><button id="download" disabled>Exportar resultados CSV</button></p>
+</section>
+</main>
+</body>
+</html>
