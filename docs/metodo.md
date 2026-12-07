@@ -50,6 +50,8 @@ el visor no incluye sus coordenadas ni representa su área.
 
 ## Publicación
 
-GitHub Pages puede servir la carpeta `/docs` de `main` directamente. Publicar
-esa carpeta sirve el motor JavaScript. El validador Python se ejecuta con las
-pruebas del repositorio y permanece independiente. El visor es web adaptable.
+GitHub Pages usa GitHub Actions. Al integrar en `main`, el flujo empaqueta
+exclusivamente el HTML, CSS y los dos módulos JavaScript del visor. La prueba
+posterior al despliegue comprueba la respuesta HTTP y los indicadores de la
+demo renderizada en Chrome. El validador Python conserva sus propias pruebas
+y se ejecuta fuera del sitio. El visor es una web adaptable sin instalación.
