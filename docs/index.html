@@ -20,7 +20,7 @@
       <div class="actions">
         <button id="demo" type="button" data-t="demo">Cargar demo</button>
         <button id="import" class="primary" type="button" data-t="import">Abrir GeoJSON</button>
-        <input type="file" id="file" accept=".geojson,.json,application/geo+json,application/json" hidden>
+        <input type="file" id="file" accept=".geojson,.json,.kml,.kmz,application/geo+json,application/json,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz" hidden>
       </div>
     </section>
     <p id="message" class="message" role="status" hidden></p>
@@ -58,6 +58,8 @@
         <div class="downloads">
           <button type="button" id="download-csv" data-t="csv">Exportar CSV</button>
           <button type="button" id="download-json" data-t="json">Exportar JSON</button>
+          <button type="button" id="download-kml" data-t="kml">Exportar KML</button>
+          <button type="button" id="download-kmz" data-t="kmz">Exportar KMZ</button>
         </div>
       </aside>
     </div>
