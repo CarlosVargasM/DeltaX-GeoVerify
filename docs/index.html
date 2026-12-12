@@ -12,7 +12,7 @@
 <body>
   <header class="top"><div class="shell bar">
     <a class="brand" href="./" aria-label="DeltaX GeoVerify"><span class="mark">ΔX</span><span>DELTA<span class="yellow">X</span><small> GEOVERIFY</small></span></a>
-    <button id="language" type="button" lang="en">English</button>
+    <a href="https://carlosvargasm.github.io/DeltaX-AgroEconomy/territories/?app=GeoVerify" rel="noreferrer" data-t="territories">TERRITORIOS</a><button id="language" type="button" lang="en">English</button>
   </div></header>
   <main class="shell">
     <section class="intro">
@@ -65,11 +65,11 @@
       <div class="panel-head"><h2 data-t="provenance">Procedencia</h2></div>
       <dl>
         <div><dt data-t="source">Fuente</dt><dd id="source"></dd></div>
-        <div><dt data-t="date">Fecha de la fuente</dt><dd data-t="unknown">Sin declarar</dd></div>
+        <div><dt data-t="date">Fecha de la fuente</dt><dd><input type="date" id="declared-date" aria-label="Fecha declarada de fuente"></dd></div>
         <div><dt data-t="reviewDate">Fecha de revisión</dt><dd><time id="review-date"></time></dd></div>
         <div><dt data-t="method">Método</dt><dd data-t="methodValue">Validación geométrica local</dd></div>
         <div><dt data-t="confidence">Confianza</dt><dd data-t="unknown">Sin declarar</dd></div>
-      </dl>
+      </dl><div class="evidence"><label for="country" data-t="country">País (declarado)</label><select id="country"><option value="">—</option><option value="SLV">El Salvador</option><option value="PER">Perú</option><option value="DOM">República Dominicana</option><option value="PAN">Panamá</option></select><label for="territory" data-t="territory">Región / municipio / distrito / cantón (declarado)</label><input id="territory" maxlength="160"><label data-t="digest">SHA-256 del archivo original (local)</label><code id="digest">—</code><p data-t="digestNote">La huella comprueba identidad de bytes, no autenticidad ni ubicación. Referencias privadas excluidas de exportaciones.</p><a href="metodo.md" data-t="methodLink">Metodología y referencias</a></div>
     </section>
     <footer data-t="privacy">Los archivos se procesan en el navegador. El diagnóstico exportado excluye coordenadas, propiedades y nombres de archivo.</footer>
   </main>

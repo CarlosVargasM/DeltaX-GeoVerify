@@ -1,8 +1,9 @@
 import { analyze } from './engine.mjs';
+import {digest,dateDeclared} from './evidence.mjs';
 
 const strings = {
   es: {
-    title: 'Verificación GeoJSON', lead: 'Inspecciona geometrías en 2D, localiza errores y exporta el diagnóstico.',
+    territories:'TERRITORIOS',country:'País (declarado)',territory:'Región / municipio / distrito / cantón (declarado)',digest:'SHA-256 del archivo original (local)',digestNote:'La huella comprueba identidad de bytes, no autenticidad ni ubicación. Referencias privadas excluidas de exportaciones.',methodLink:'Metodología y referencias',title: 'Verificación GeoJSON', lead: 'Inspecciona geometrías en 2D, localiza errores y exporta el diagnóstico.',
     demo: 'Cargar demo', import: 'Abrir GeoJSON', total: 'Geometrías', valid: 'Válidas', invalid: 'Inválidas',
     issues: 'Incidencias', summary: 'Resumen', view: 'Visor 2D', canvas: 'Visor GeoJSON interactivo',
     zoomIn: 'Acercar', zoomOut: 'Alejar', reset: 'Ajustar', emptyMap: 'Sin geometrías para dibujar.',
@@ -16,7 +17,7 @@ const strings = {
     bigFile: 'El archivo supera el límite de 5 MB.', feature: 'Geometría', document: 'Documento',
   },
   en: {
-    title: 'GeoJSON verification', lead: 'Inspect geometries in 2D, locate errors and export diagnostics.',
+    territories:'TERRITORIES',country:'Declared country',territory:'Declared region / municipality / district / canton',digest:'Original file SHA-256 (local)',digestNote:'The digest identifies bytes, not authenticity or location. Private references excluded from exports.',methodLink:'Methodology and references',title: 'GeoJSON verification', lead: 'Inspect geometries in 2D, locate errors and export diagnostics.',
     demo: 'Load demo', import: 'Open GeoJSON', total: 'Geometries', valid: 'Valid', invalid: 'Invalid',
     issues: 'Issues', summary: 'Summary', view: '2D viewer', canvas: 'Interactive GeoJSON viewer',
     zoomIn: 'Zoom in', zoomOut: 'Zoom out', reset: 'Fit view', emptyMap: 'No geometries to draw.',
@@ -87,7 +88,8 @@ function showMessage(key) {
   byId('message').textContent = key ? t(key) : '';
 }
 
-function display(input, origin) {
+function display(input, origin, hash=null) {
+  byId('digest').textContent=hash??'—';byId('declared-date').value='';byId('country').value='';byId('territory').value='';
   result = analyze(input);
   source = origin;
   reviewedAt = new Date();
@@ -235,7 +237,7 @@ function zoom(factor) {
 function exportReport(format) {
   const report = {
     source: source === 'demo' ? 'synthetic_demo' : 'unverified_local_file',
-    sourceDate: null, reviewedAt: reviewedAt.toISOString(), method: 'local_geometry_validation', confidence: null,
+    sourceDate: dateDeclared(byId('declared-date').value), reviewedAt: reviewedAt.toISOString(), method: 'local_geometry_validation', confidence: null,
     summary: result.summary,
     issues: result.issues.map(({ id, code, path }) => ({ id, code, path })),
   };
@@ -270,8 +272,7 @@ byId('file').addEventListener('change', async ({ target }) => {
   const version = ++loadVersion;
   if (file.size > 5_000_000) { showMessage('bigFile'); return; }
   try {
-    const input = JSON.parse((await file.text()).replace(/^\uFEFF/, ''));
-    if (version === loadVersion) display(input, 'local');
+    const bytes=await file.arrayBuffer();const input=JSON.parse(new TextDecoder().decode(bytes).replace(/^\uFEFF/, ''));let hash=null;try{hash=await digest(bytes)}catch{}if(version===loadVersion)display(input,'local',hash);
   } catch {
     if (version === loadVersion) showMessage('badFile');
   }
